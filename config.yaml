@@ -1,0 +1,49 @@
+seed: 20261205
+input:
+  manifest: /path/to/manifest.parquet
+  trajectory_key: trajectory
+output:
+  features: results/window_features.parquet
+  results: results
+window:
+  size: 256
+  stride: 256
+statistics:
+  lags: [1, 4, 16]
+  dfa_scales: [8, 16, 32, 64]
+  min_dfa_segments: 2
+  permutation_order: 5
+  entropy_bins: 64
+  entropy_range: [-4.0, 4.0]
+  knn_neighbors: 5
+  knn_subsample_stride: 4
+  standard_deviation_floor: 1.0e-8
+  numeric_epsilon: 1.0e-12
+  single_channel_covariance: 1.0
+features:
+  - variogram_1
+  - variogram_4
+  - variogram_16
+  - acf_1
+  - acf_4
+  - acf_16
+  - dfa_alpha
+  - permutation_entropy
+  - covariance_top_fraction
+  - relative_spread
+  - window_entropy
+  - joint_knn_entropy
+responses:
+  cluster_distance_cutoff: 0.75
+  boundaries:
+    "01": [0, 1]
+    "12": [1, 2]
+    "02": [0, 2]
+transfer:
+  l2_penalty: 1.0e-3
+  optimizer_max_iterations: 300
+  logit_clip: 60
+evaluation:
+  bootstrap_count: 5000
+  lower_quantile: 0.025
+  upper_quantile: 0.975
