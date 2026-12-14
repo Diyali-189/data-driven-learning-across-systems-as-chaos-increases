@@ -4,8 +4,20 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
 
+def _clean(frame, features):
+    frame = frame.copy()
+    frame[features] = frame[features].replace([np.inf, -np.inf], np.nan)
+    for system in frame.system.unique():
+        mask = frame.system == system
+        frame.loc[mask, features] = frame.loc[mask, features].fillna(
+            frame.loc[mask, features].median().fillna(0.0)
+        )
+    return frame
+
+
 def profiles(frame, config):
     features = config["features"]
+    frame = _clean(frame, features)
     rows = []
     for (system, label), group in frame.groupby(["system", "label"]):
         rows.append({"system": system, "label": int(label), **{
@@ -18,11 +30,17 @@ def vectors(profile_table, config):
     features = config["features"]
     boundaries = config["responses"]["boundaries"]
     indexed = profile_table.set_index(["system", "label"])[features]
+    scales = profile_table.attrs.get("pooled_scales")
     rows = []
     for boundary, levels in boundaries.items():
         low, high = levels
         for system in sorted(profile_table.system.astype(str).unique()):
             delta = indexed.loc[(system, high)] - indexed.loc[(system, low)]
+            if scales is not None:
+                delta = delta / np.maximum(
+                    scales.loc[system].to_numpy(float),
+                    config["statistics"]["numeric_epsilon"],
+                )
             rows.append({"system": system, "boundary": boundary, **delta.to_dict()})
     return pd.DataFrame(rows)
 
@@ -69,6 +87,16 @@ def groups(response_table, config):
 
 def analyze_responses(frame, config):
     profile_table = profiles(frame, config)
+    features = config["features"]
+    scales = {}
+    clean_frame = _clean(frame, features)
+    for system, group in clean_frame.groupby("system"):
+        scales[system] = group[features].std(ddof=1).replace(
+            0.0, np.nan
+        ).fillna(1.0)
+    profile_table.attrs["pooled_scales"] = pd.DataFrame.from_dict(
+        scales, orient="index"
+    )[features]
     response_table = vectors(profile_table, config)
     group_table = groups(response_table, config)
     similarity_table = similarity(response_table, config)

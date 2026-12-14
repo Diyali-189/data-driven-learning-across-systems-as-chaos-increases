@@ -46,3 +46,12 @@ results = evaluate_transfer(pairs, config)
 ```
 
 The functions return pandas tables. Save them under the configured output path as needed.
+
+## Analysis conventions
+
+Before profiling, non-finite feature values are replaced with missing values and
+filled by the corresponding system-level feature median. Response deltas are
+divided by the same system's feature standard deviation pooled over all three
+regimes before cosine similarities and response groups are computed. Source
+ordinal models use source-only imputation and standardization, with each regime
+weighted inversely by its source window count (weights normalized to mean one).

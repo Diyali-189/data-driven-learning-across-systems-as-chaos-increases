@@ -14,6 +14,11 @@ def _fit_source(frame, source, config):
     scaler = StandardScaler().fit(values.fillna(fill))
     x = scaler.transform(values.fillna(fill))
     y = train.label.to_numpy(int)
+    counts = train.groupby("label").size().reindex([0, 1, 2], fill_value=0)
+    sample_weights = np.asarray([
+        1.0 / max(int(counts[label]), 1) for label in y
+    ])
+    sample_weights /= sample_weights.mean()
     penalty = settings["l2_penalty"]
     clip = settings["logit_clip"]
     dimension = len(features)
@@ -31,7 +36,8 @@ def _fit_source(frame, source, config):
         second_score = np.clip(score - second, -clip, clip)
         loss = np.logaddexp(0, first_score) - (y > 0) * first_score
         loss += np.logaddexp(0, second_score) - (y > 1) * second_score
-        return float(np.mean(loss) + penalty * np.dot(weight, weight))
+        return float(np.average(loss, weights=sample_weights)
+                     + penalty * np.dot(weight, weight))
 
     result = minimize(
         objective,
